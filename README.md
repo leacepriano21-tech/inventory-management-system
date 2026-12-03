@@ -1,5 +1,7 @@
 # Inventory Management System
 
+[![CI](https://github.com/leacepriano21-tech/inventory-management-system/actions/workflows/ci.yml/badge.svg)](https://github.com/leacepriano21-tech/inventory-management-system/actions/workflows/ci.yml)
+
 A role-based web application for tracking products, suppliers and stock levels, built with Python and Django.
 
 ## About
@@ -108,6 +110,8 @@ To use the Django admin site, create a superuser with `python manage.py createsu
 ```bash
 python manage.py test
 ```
+
+GitHub Actions runs `manage.py check`, a missing-migrations check and the full test suite on Python 3.10, 3.12, 3.13 and 3.14 for every push to `main` and every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 The suite uses Django's test runner and an in-memory test database. It covers:
 
