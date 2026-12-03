@@ -1,0 +1,16 @@
+{% with url_name=request.resolver_match.url_name %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <ul class="nav nav-pills">
+    <li class="nav-item">
+      <a class="nav-link {% if url_name == 'report_valuation' %}active{% endif %}" href="{% url 'inventory:report_valuation' %}">Valuation by category</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if url_name == 'report_low_stock' %}active{% endif %}" href="{% url 'inventory:report_low_stock' %}">Low stock</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if url_name == 'report_movements' %}active{% endif %}" href="{% url 'inventory:report_movements' %}">Movements</a>
+    </li>
+  </ul>
+  <a href="{% querystring export='csv' %}" class="btn btn-outline-success"><i class="bi bi-filetype-csv me-1"></i>Export CSV</a>
+</div>
+{% endwith %}

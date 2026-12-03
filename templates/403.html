@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+
+{% block title %}Access denied{% endblock %}
+{% block page_title %}Access denied{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 text-center py-5">
+  <div class="card-body">
+    <div class="display-5 text-danger mb-3"><i class="bi bi-shield-lock"></i></div>
+    <h2 class="h4">You don't have permission to view this page</h2>
+    <p class="text-body-secondary mb-4">
+      {% if user_role %}
+        Your role (<strong>{{ user_role }}</strong>) does not include access to this area.
+      {% else %}
+        Your account has no role yet. Ask an administrator to assign one.
+      {% endif %}
+    </p>
+    <a href="{% url 'inventory:dashboard' %}" class="btn btn-primary">Back to dashboard</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% load roles %}
+
+{% block title %}Users{% endblock %}
+{% block page_title %}Users{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom d-flex justify-content-end">
+    <a href="{% url 'accounts:user_create' %}" class="btn btn-success"><i class="bi bi-person-plus"></i> Add user</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for account in accounts %}
+          {% with role=account|role_name %}
+          <tr>
+            <td>
+              <span class="fw-semibold">{{ account.get_full_name|default:account.username }}</span>
+              {% if account.pk == user.pk %}<span class="badge text-bg-light border ms-1">You</span>{% endif %}
+              <div class="small text-body-secondary">{{ account.username }}</div>
+            </td>
+            <td>{{ account.email|default:"—" }}</td>
+            <td><span class="badge role-badge role-{{ role|default:'none'|lower }}">{{ role|default:"No role" }}</span></td>
+            <td>
+              {% if account.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
+            </td>
+            <td class="text-nowrap small">{{ account.last_login|date:"M d, Y H:i"|default:"Never" }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'accounts:user_update' account.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+              <a href="{% url 'accounts:user_set_password' account.pk %}" class="btn btn-sm btn-outline-secondary" title="Set password"><i class="bi bi-key"></i></a>
+              {% if account.pk != user.pk %}
+                <form method="post" action="{% url 'accounts:user_set_active' account.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  {% if account.is_active %}
+                    <input type="hidden" name="active" value="false">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate"><i class="bi bi-person-x"></i></button>
+                  {% else %}
+                    <input type="hidden" name="active" value="true">
+                    <button type="submit" class="btn btn-sm btn-outline-success" title="Activate"><i class="bi bi-person-check"></i></button>
+                  {% endif %}
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/_pagination.html" %}
+{% endblock %}

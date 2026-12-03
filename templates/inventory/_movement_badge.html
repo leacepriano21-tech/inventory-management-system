@@ -1,0 +1,7 @@
+{% if movement.movement_type == "IN" %}
+  <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Stock in</span>
+{% elif movement.movement_type == "OUT" %}
+  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Stock out</span>
+{% else %}
+  <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Adjustment</span>
+{% endif %}

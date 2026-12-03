@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% load humanize ui %}
+
+{% block title %}Inventory valuation{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+{% include "inventory/reports/_header.html" %}
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-transparent">
+    <h2 class="h6 mb-0">Inventory valuation by category</h2>
+    <div class="small text-body-secondary">Active products, valued at unit cost.</div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Category</th><th class="text-end">Active products</th><th class="text-end">Units on hand</th><th class="text-end">Stock value</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.name }}</td>
+            <td class="text-end">{{ row.product_count }}</td>
+            <td class="text-end">{{ row.total_units|intcomma }}</td>
+            <td class="text-end">{{ row.total_value|peso }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="text-center text-body-secondary py-5">No categories yet.</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot class="table-group-divider fw-semibold">
+        <tr><td>Total</td><td></td><td class="text-end">{{ total_units|intcomma }}</td><td class="text-end">{{ total_value|peso }}</td></tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}

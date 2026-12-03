@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% comment %}App shell for signed-in pages: sidebar, top bar and content area.{% endcomment %}
+
+{% block body_class %}app-body{% endblock %}
+
+{% block body %}
+<div class="d-flex">
+  {% include "partials/_sidebar.html" %}
+
+  <div class="app-main flex-grow-1 d-flex flex-column min-vh-100">
+    <header class="topbar d-flex align-items-center gap-3 px-3 px-lg-4 border-bottom bg-body">
+      <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button"
+              data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar"
+              aria-label="Open navigation">
+        <i class="bi bi-list fs-5"></i>
+      </button>
+      <h1 class="h5 mb-0 text-truncate">{% block page_title %}{% endblock %}</h1>
+
+      <div class="dropdown ms-auto">
+        <button class="btn btn-link text-body text-decoration-none dropdown-toggle d-flex align-items-center gap-2 px-0"
+                type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <span class="avatar">{{ user.get_short_name|default:user.username|first|upper }}</span>
+          <span class="d-none d-sm-inline text-start lh-sm">
+            <span class="d-block fw-semibold">{{ user.get_full_name|default:user.username }}</span>
+          </span>
+          <span class="badge role-badge role-{{ user_role|default:'none'|lower }}">{{ user_role|default:"No role" }}</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li><span class="dropdown-item-text small text-body-secondary">Signed in as {{ user.username }}</span></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-2"></i>Change password</a></li>
+          <li>
+            <form method="post" action="{% url 'accounts:logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    </header>
+
+    <main class="flex-grow-1 p-3 p-lg-4">
+      {% include "partials/_messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="px-3 px-lg-4 py-3 small text-body-secondary border-top">
+      Inventory Management System &middot; Python &amp; Django portfolio project
+    </footer>
+  </div>
+</div>
+{% endblock %}

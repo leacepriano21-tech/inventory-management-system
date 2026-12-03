@@ -1,0 +1,72 @@
+{% extends "layout.html" %}
+{% load ui %}
+
+{% block title %}Products{% endblock %}
+{% block page_title %}Products{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-lg-3">
+        <label class="form-label small" for="{{ filter_form.q.id_for_label }}">Search</label>
+        {{ filter_form.q }}
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <label class="form-label small" for="{{ filter_form.category.id_for_label }}">Category</label>
+        {{ filter_form.category }}
+      </div>
+      <div class="col-sm-6 col-lg-2">
+        <label class="form-label small" for="{{ filter_form.status.id_for_label }}">Stock status</label>
+        {{ filter_form.status }}
+      </div>
+      <div class="col-lg-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+        <a href="{% url 'inventory:product_list' %}" class="btn btn-outline-secondary">Reset</a>
+        {% if can_manage_catalog %}
+          <a href="{% url 'inventory:product_create' %}" class="btn btn-success ms-auto text-nowrap"><i class="bi bi-plus-lg"></i> Add product</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>SKU</th><th>Product</th><th>Category</th>
+          <th class="text-end">On hand</th><th class="text-end">Reorder at</th><th>Status</th>
+          <th class="text-end">Unit cost</th><th class="text-end">Price</th><th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for product in products %}
+          <tr class="{% if not product.is_active %}text-body-secondary{% endif %}">
+            <td class="font-monospace small text-nowrap">{{ product.sku }}</td>
+            <td>
+              <a href="{{ product.get_absolute_url }}" class="text-decoration-none fw-semibold">{{ product.name }}</a>
+              {% if not product.is_active %}<span class="badge text-bg-secondary ms-1">Inactive</span>{% endif %}
+            </td>
+            <td>{{ product.category.name }}</td>
+            <td class="text-end">{{ product.quantity_on_hand }} <span class="small text-body-secondary">{{ product.unit }}</span></td>
+            <td class="text-end">{{ product.reorder_level }}</td>
+            <td>{% include "inventory/_stock_badge.html" %}</td>
+            <td class="text-end">{{ product.unit_cost|peso }}</td>
+            <td class="text-end">{{ product.selling_price|peso }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}" class="btn btn-sm btn-outline-primary" title="Record movement"><i class="bi bi-arrow-left-right"></i></a>
+              {% if can_manage_catalog %}
+                <a href="{% url 'inventory:product_update' product.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+                <a href="{% url 'inventory:product_delete' product.pk %}" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></a>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="9" class="text-center text-body-secondary py-5">No products match your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/_pagination.html" %}
+{% endblock %}

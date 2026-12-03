@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+
+{% block title %}Record stock movement{% endblock %}
+{% block page_title %}Record stock movement{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <form method="post">
+          {% csrf_token %}
+          {% include "partials/_form_fields.html" %}
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Record movement</button>
+            <a href="{% url 'inventory:movement_list' %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0">
+      <div class="card-body small">
+        <h2 class="h6">How movements work</h2>
+        <ul class="mb-0 ps-3">
+          <li class="mb-2"><strong>Stock in</strong> adds the quantity received, e.g. from a supplier delivery.</li>
+          <li class="mb-2"><strong>Stock out</strong> removes the quantity issued or sold. It is rejected if there is not enough stock.</li>
+          <li><strong>Adjustment</strong> sets stock to the quantity you physically counted; the difference is recorded.</li>
+        </ul>
+        <p class="text-body-secondary mt-3 mb-0">Your name and the time are recorded automatically.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% comment %}Shared create/edit page. Context: form, page_title, submit_label, cancel_url, optional object.{% endcomment %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 form-card">
+  <div class="card-body p-4">
+    {% if object %}<p class="text-body-secondary mb-4">{{ object }}</p>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/_form_fields.html" %}
+      <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+        <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

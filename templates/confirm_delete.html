@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+
+{% block title %}Confirm delete{% endblock %}
+{% block page_title %}Confirm delete{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 form-card">
+  <div class="card-body p-4">
+    <h2 class="h5">Delete &ldquo;{{ object }}&rdquo;?</h2>
+    <p class="text-body-secondary">This cannot be undone.</p>
+    <form method="post" class="d-flex gap-2">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+      <a href="{{ cancel_url }}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

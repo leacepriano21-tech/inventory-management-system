@@ -1,0 +1,141 @@
+{% extends "layout.html" %}
+{% load humanize static ui %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card shadow-sm border-0 h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-box-seam"></i></span>
+        <div>
+          <div class="stat-label">Active products</div>
+          <div class="stat-value">{{ summary.product_count|intcomma }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card shadow-sm border-0 h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-info-subtle text-info-emphasis"><i class="bi bi-stack"></i></span>
+        <div>
+          <div class="stat-label">Units in stock</div>
+          <div class="stat-value">{{ summary.total_units|intcomma }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {% if can_view_reports %}
+      <div class="card stat-card shadow-sm border-0 h-100">
+        <div class="card-body d-flex align-items-center gap-3">
+          <span class="stat-icon bg-success-subtle text-success"><i class="bi bi-cash-stack"></i></span>
+          <div>
+            <div class="stat-label">Stock value (at cost)</div>
+            <div class="stat-value">{{ summary.total_value|peso }}</div>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <a href="{% url 'inventory:movement_create' %}" class="card stat-card shadow-sm border-0 h-100 text-decoration-none">
+        <div class="card-body d-flex align-items-center gap-3">
+          <span class="stat-icon bg-success-subtle text-success"><i class="bi bi-plus-lg"></i></span>
+          <div>
+            <div class="stat-label">Quick action</div>
+            <div class="stat-value fs-5">Record movement</div>
+          </div>
+        </div>
+      </a>
+    {% endif %}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card stat-card shadow-sm border-0 h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i></span>
+        <div>
+          <div class="stat-label">Low or out of stock</div>
+          <div class="stat-value">{{ summary.low_stock_count }}</div>
+          <div class="small text-body-secondary">{{ summary.out_of_stock_count }} out of stock</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xl-7">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+        <h2 class="h6 mb-0">Stock movement, last 7 days</h2>
+        <span class="small text-body-secondary">units</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="movement-chart" aria-label="Units in and out per day" role="img"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+        <h2 class="h6 mb-0">Low-stock items</h2>
+        {% if can_view_reports %}<a class="small" href="{% url 'inventory:report_low_stock' %}">Full report</a>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Product</th><th class="text-end">On hand</th><th class="text-end">Reorder at</th></tr></thead>
+          <tbody>
+            {% for product in low_stock %}
+              <tr>
+                <td>
+                  <a href="{{ product.get_absolute_url }}" class="text-decoration-none">{{ product.name }}</a>
+                  <div class="small text-body-secondary">{{ product.sku }}</div>
+                </td>
+                <td class="text-end fw-semibold {% if product.quantity_on_hand == 0 %}text-danger{% else %}text-warning-emphasis{% endif %}">{{ product.quantity_on_hand }}</td>
+                <td class="text-end">{{ product.reorder_level }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3" class="text-center text-body-secondary py-4">All products are above their reorder level.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+    <h2 class="h6 mb-0">Recent stock movements</h2>
+    <a class="small" href="{% url 'inventory:movement_list' %}">View all</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>When</th><th>Product</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Balance</th><th>By</th></tr></thead>
+      <tbody>
+        {% for movement in recent_movements %}
+          <tr>
+            <td class="text-nowrap">{{ movement.created_at|date:"M d, H:i" }}</td>
+            <td><a href="{{ movement.product.get_absolute_url }}" class="text-decoration-none">{{ movement.product.name }}</a></td>
+            <td>{% include "inventory/_movement_badge.html" %}</td>
+            <td class="text-end fw-semibold {% if movement.quantity > 0 %}text-success{% else %}text-danger{% endif %}">{{ movement.quantity|stringformat:"+d" }}</td>
+            <td class="text-end">{{ movement.balance_after }}</td>
+            <td>{{ movement.recorded_by.get_full_name|default:movement.recorded_by.username }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-body-secondary py-4">No stock movements recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{ chart_data|json_script:"movement-chart-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

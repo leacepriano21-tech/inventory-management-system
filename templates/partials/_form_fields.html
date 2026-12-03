@@ -1,0 +1,27 @@
+{% comment %}Renders every field of `form` in a two-column Bootstrap grid.{% endcomment %}
+{% if form.non_field_errors %}
+  <div class="alert alert-danger" role="alert">
+    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+  </div>
+{% endif %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+
+<div class="row g-3">
+  {% for field in form.visible_fields %}
+    <div class="{% if field.widget_type == 'textarea' %}col-12{% else %}col-md-6{% endif %}">
+      {% if field.widget_type == "checkbox" %}
+        <div class="form-check mt-md-4 pt-md-2">
+          {{ field }}
+          <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        </div>
+      {% else %}
+        <label class="form-label" for="{{ field.id_for_label }}">
+          {{ field.label }}{% if field.field.required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+        </label>
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    </div>
+  {% endfor %}
+</div>

@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+
+{% block title %}Suppliers{% endblock %}
+{% block page_title %}Suppliers{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom d-flex justify-content-end">
+    <a href="{% url 'inventory:supplier_create' %}" class="btn btn-success"><i class="bi bi-plus-lg"></i> Add supplier</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Supplier</th><th>Contact person</th><th>Phone</th><th>Email</th><th class="text-end">Products</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for supplier in suppliers %}
+          <tr>
+            <td>
+              <span class="fw-semibold">{{ supplier.name }}</span>
+              {% if supplier.address %}<div class="small text-body-secondary">{{ supplier.address }}</div>{% endif %}
+            </td>
+            <td>{{ supplier.contact_person|default:"—" }}</td>
+            <td class="text-nowrap">{{ supplier.phone|default:"—" }}</td>
+            <td>{% if supplier.email %}<a href="mailto:{{ supplier.email }}">{{ supplier.email }}</a>{% else %}—{% endif %}</td>
+            <td class="text-end">{{ supplier.product_count }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'inventory:supplier_update' supplier.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+              <a href="{% url 'inventory:supplier_delete' supplier.pk %}" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-body-secondary py-5">No suppliers yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/_pagination.html" %}
+{% endblock %}

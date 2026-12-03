@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+{% load ui %}
+
+{% block title %}{{ product.name }}{% endblock %}
+{% block page_title %}{{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{% url 'inventory:product_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Products</a>
+  <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}&type=IN" class="btn btn-success btn-sm"><i class="bi bi-box-arrow-in-down"></i> Stock in</a>
+  <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}&type=OUT" class="btn btn-danger btn-sm"><i class="bi bi-box-arrow-up"></i> Stock out</a>
+  <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}&type=ADJ" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clipboard-check"></i> Adjust</a>
+  {% if can_manage_catalog %}
+    <a href="{% url 'inventory:product_update' product.pk %}" class="btn btn-outline-primary btn-sm ms-md-auto"><i class="bi bi-pencil"></i> Edit</a>
+    <a href="{% url 'inventory:product_delete' product.pk %}" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</a>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-transparent"><h2 class="h6 mb-0">Details</h2></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">SKU</dt><dd class="col-sm-8 font-monospace">{{ product.sku }}</dd>
+          <dt class="col-sm-4">Category</dt><dd class="col-sm-8">{{ product.category.name }}</dd>
+          <dt class="col-sm-4">Supplier</dt><dd class="col-sm-8">{{ product.supplier.name|default:"—" }}</dd>
+          <dt class="col-sm-4">Unit</dt><dd class="col-sm-8">{{ product.get_unit_display }} ({{ product.unit }})</dd>
+          <dt class="col-sm-4">Unit cost</dt><dd class="col-sm-8">{{ product.unit_cost|peso }}</dd>
+          <dt class="col-sm-4">Selling price</dt><dd class="col-sm-8">{{ product.selling_price|peso }}</dd>
+          <dt class="col-sm-4">Status</dt>
+          <dd class="col-sm-8">{% if product.is_active %}Active{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</dd>
+          <dt class="col-sm-4">Last updated</dt><dd class="col-sm-8 mb-0">{{ product.updated_at|date:"M d, Y H:i" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-transparent"><h2 class="h6 mb-0">Stock</h2></div>
+      <div class="card-body">
+        <div class="display-6 fw-semibold">{{ product.quantity_on_hand }} <span class="fs-5 text-body-secondary">{{ product.unit }}</span></div>
+        <div class="mb-3">{% include "inventory/_stock_badge.html" %}</div>
+        <dl class="row mb-0">
+          <dt class="col-6">Reorder level</dt><dd class="col-6">{{ product.reorder_level }}</dd>
+          {% if can_view_reports %}
+            <dt class="col-6">Stock value</dt><dd class="col-6 mb-0">{{ product.stock_value|peso }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+    <h2 class="h6 mb-0">Recent movements</h2>
+    <a class="small" href="{% url 'inventory:movement_list' %}?product={{ product.pk }}">Full history</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>When</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Balance</th><th>Reference</th><th>Remarks</th><th>By</th></tr></thead>
+      <tbody>
+        {% for movement in movements %}
+          <tr>
+            <td class="text-nowrap">{{ movement.created_at|date:"M d, Y H:i" }}</td>
+            <td>{% include "inventory/_movement_badge.html" %}</td>
+            <td class="text-end fw-semibold {% if movement.quantity > 0 %}text-success{% else %}text-danger{% endif %}">{{ movement.quantity|stringformat:"+d" }}</td>
+            <td class="text-end">{{ movement.balance_after }}</td>
+            <td>{{ movement.reference|default:"—" }}</td>
+            <td>{{ movement.remarks|default:"—" }}</td>
+            <td>{{ movement.recorded_by.username }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-body-secondary py-4">No movements yet. Record a stock in to set the opening balance.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

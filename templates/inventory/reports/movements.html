@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% load humanize %}
+
+{% block title %}Movement report{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+{% include "inventory/reports/_header.html" %}
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-transparent">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <h2 class="h6 mb-0">Stock movements</h2>
+        <div class="small text-body-secondary">{{ start|date:"M d, Y" }} to {{ end|date:"M d, Y" }}</div>
+      </div>
+      {% for field in form %}
+        <div class="col-sm-5 col-md-3">
+          <label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="col-sm-2"><button type="submit" class="btn btn-primary w-100">Apply</button></div>
+    </form>
+  </div>
+  <div class="card-body border-bottom d-flex flex-wrap gap-4 small">
+    <span><span class="text-body-secondary">Movements:</span> <strong>{{ movements|length|intcomma }}</strong></span>
+    <span><span class="text-body-secondary">Units in:</span> <strong class="text-success">{{ totals.units_in|intcomma }}</strong></span>
+    <span><span class="text-body-secondary">Units out:</span> <strong class="text-danger">{{ totals.units_out|intcomma }}</strong></span>
+  </div>
+  <div class="table-responsive report-table">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="sticky-top"><tr><th>When</th><th>SKU</th><th>Product</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Balance</th><th>Reference</th><th>By</th></tr></thead>
+      <tbody>
+        {% for movement in movements %}
+          <tr>
+            <td class="text-nowrap">{{ movement.created_at|date:"Y-m-d H:i" }}</td>
+            <td class="font-monospace small text-nowrap">{{ movement.product.sku }}</td>
+            <td>{{ movement.product.name }}</td>
+            <td>{% include "inventory/_movement_badge.html" %}</td>
+            <td class="text-end">{{ movement.quantity|stringformat:"+d" }}</td>
+            <td class="text-end">{{ movement.balance_after }}</td>
+            <td>{{ movement.reference|default:"—" }}</td>
+            <td>{{ movement.recorded_by.username }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-body-secondary py-5">No movements in this date range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

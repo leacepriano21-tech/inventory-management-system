@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+
+{% block title %}Stock movements{% endblock %}
+{% block page_title %}Stock movements{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom">
+    <form method="get" class="row g-2 align-items-end">
+      {% for field in filter_form %}
+        <div class="col-sm-6 col-lg-{% if field.name == 'product' %}3{% else %}2{% endif %}">
+          <label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="col-lg-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Filter</button>
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-outline-secondary">Reset</a>
+        <a href="{% url 'inventory:movement_create' %}" class="btn btn-success ms-auto text-nowrap"><i class="bi bi-plus-lg"></i> Record</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>When</th><th>Product</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Balance</th><th>Reference</th><th>Remarks</th><th>Recorded by</th></tr>
+      </thead>
+      <tbody>
+        {% for movement in movements %}
+          <tr>
+            <td class="text-nowrap">{{ movement.created_at|date:"M d, Y H:i" }}</td>
+            <td>
+              <a href="{{ movement.product.get_absolute_url }}" class="text-decoration-none">{{ movement.product.name }}</a>
+              <div class="small text-body-secondary font-monospace">{{ movement.product.sku }}</div>
+            </td>
+            <td>{% include "inventory/_movement_badge.html" %}</td>
+            <td class="text-end fw-semibold {% if movement.quantity > 0 %}text-success{% else %}text-danger{% endif %}">{{ movement.quantity|stringformat:"+d" }}</td>
+            <td class="text-end">{{ movement.balance_after }}</td>
+            <td>{{ movement.reference|default:"—" }}</td>
+            <td class="small">{{ movement.remarks|default:"—" }}</td>
+            <td>{{ movement.recorded_by.username }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-body-secondary py-5">No stock movements match your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/_pagination.html" %}
+{% endblock %}
