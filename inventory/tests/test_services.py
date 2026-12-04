@@ -1,11 +1,12 @@
-from unittest import mock
+from unittest import mock, skipUnless
 
-from django.db import DatabaseError, IntegrityError, transaction
-from django.test import TestCase
+from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.test import TestCase, TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 
 from accounts.roles import STAFF
 from core.testing import make_product, make_user
-from inventory.models import MovementType, Product, StockMovement
+from inventory.models import MAX_MOVEMENT_QUANTITY, MovementType, Product, StockMovement
 from inventory.services import StockError, record_movement
 
 
@@ -73,6 +74,18 @@ class RecordMovementTests(TestCase):
         with self.assertRaises(StockError):
             self.record(MovementType.STOCK_IN, 2.5)
 
+    def test_quantity_is_capped(self):
+        for movement_type in (MovementType.STOCK_IN, MovementType.STOCK_OUT, MovementType.ADJUSTMENT):
+            for quantity in (MAX_MOVEMENT_QUANTITY + 1, 2**62):
+                with self.subTest(movement_type=movement_type, quantity=quantity):
+                    with self.assertRaises(StockError) as raised:
+                        self.record(movement_type, quantity)
+                    self.assertIn("cannot be more than 1,000,000", raised.exception.message_dict["quantity"][0])
+        self.assertStock(10)
+
+        self.record(MovementType.STOCK_IN, MAX_MOVEMENT_QUANTITY)  # the cap itself is allowed
+        self.assertStock(10 + MAX_MOVEMENT_QUANTITY)
+
     def test_inactive_product_is_rejected(self):
         self.product.is_active = False
         self.product.save()
@@ -125,7 +138,8 @@ class RecordMovementTests(TestCase):
         self.assertStock(10 + ledger_total)
         self.assertEqual(self.product.quantity_on_hand, 21)
 
-    def test_product_row_is_locked_with_select_for_update(self):
+    def test_product_is_reread_with_select_for_update(self):
+        # FOR UPDATE locks the row on PostgreSQL and MySQL; SQLite ignores it (see SqliteLockingTests).
         with mock.patch.object(
             Product.objects, "select_for_update", wraps=Product.objects.select_for_update
         ) as select_for_update:
@@ -151,3 +165,17 @@ class RecordMovementTests(TestCase):
     def test_database_rejects_negative_quantity_even_without_the_service(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             Product.objects.filter(pk=self.product.pk).update(quantity_on_hand=-1)
+
+
+@skipUnless(connection.vendor == "sqlite", "SQLite-specific transaction mode")
+class SqliteLockingTests(TransactionTestCase):
+    """SQLite has no row locks, so the whole movement must hold the database write lock."""
+
+    def test_movement_takes_the_write_lock_when_its_transaction_begins(self):
+        product = make_product(quantity=1)
+        user = make_user("clerk")
+        with CaptureQueriesContext(connection) as queries:
+            record_movement(product=product, movement_type=MovementType.STOCK_IN, quantity=1, user=user)
+        # A plain (deferred) BEGIN would let two stock-outs read the same balance and then
+        # fail with "database is locked" when both try to write.
+        self.assertEqual(queries.captured_queries[0]["sql"], "BEGIN IMMEDIATE")

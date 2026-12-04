@@ -50,6 +50,17 @@ class ProductListTests(TestCase):
         self.assertEqual(len(first_page.context["products"]), 15)
         self.assertEqual(len(second_page.context["products"]), 8)
 
+    def test_products_with_the_same_name_are_neither_repeated_nor_skipped_across_pages(self):
+        for number in range(20):
+            make_product(sku=f"DUP-{number:03d}", name="Same Name", category=self.paper)
+        pages = [self.client.get(reverse("inventory:product_list"), {"page": page}) for page in (1, 2)]
+
+        listed = [product.sku for page in pages for product in page.context["products"]]
+        self.assertEqual(len(listed), 23)
+        self.assertEqual(len(set(listed)), 23)
+        # Names are not unique, so the primary key must break ties for LIMIT/OFFSET to be stable.
+        self.assertIn('"inventory_product"."id" ASC', str(pages[0].context["products"].query))
+
 
 class ProductCrudTests(TestCase):
     @classmethod
@@ -133,6 +144,15 @@ class MovementCreateViewTests(TestCase):
         self.assertEqual(self.product.quantity_on_hand, 5)
         self.assertFalse(StockMovement.objects.exists())
 
+    def test_huge_quantity_is_a_form_error_not_a_server_error(self):
+        response = self.post(MovementType.STOCK_IN, 10**20)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("quantity", response.context["form"].errors)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.quantity_on_hand, 5)
+        self.assertFalse(StockMovement.objects.exists())
+
     def test_form_can_be_prefilled_from_the_query_string(self):
         response = self.client.get(self.url, {"product": self.product.pk, "type": "OUT"})
         form = response.context["form"]
@@ -197,4 +217,16 @@ class DashboardTests(TestCase):
         self.client.force_login(self.staff)
         response = self.client.get(reverse("inventory:dashboard"))
         self.assertNotContains(response, "Stock value")
+        self.assertNotIn("total_value", response.context["summary"])  # not even computed for Staff
         self.assertContains(response, "Record movement")
+
+    def test_unit_cost_is_shown_to_managers_only(self):
+        product = Product.objects.get()
+        for user, visible in ((self.manager, True), (self.staff, False)):
+            self.client.force_login(user)
+            for url in (reverse("inventory:product_list"), product.get_absolute_url()):
+                with self.subTest(role=user.username, url=url):
+                    page = self.client.get(url).content.decode()
+                    self.assertEqual("Unit cost" in page, visible)
+                    self.assertEqual("₱20.00" in page, visible)  # the unit cost itself
+                    self.assertIn("₱30.00", page)  # the selling price stays visible to everyone

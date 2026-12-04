@@ -7,7 +7,7 @@ Views, the seed command and tests all go through it.
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from .models import MovementType, Product, StockMovement
+from .models import MAX_MOVEMENT_QUANTITY, MovementType, Product, StockMovement
 
 
 class StockError(ValidationError):
@@ -28,14 +28,19 @@ def record_movement(
       A stock out may not take the balance below zero.
     - ADJUSTMENT: `quantity` is the physically counted quantity (>= 0); the
       difference from the current balance is what gets recorded.
+    - `quantity` may not exceed MAX_MOVEMENT_QUANTITY.
 
     Concurrency: the product row is re-read with SELECT ... FOR UPDATE inside the
-    transaction, so concurrent movements on the same product are serialised and
-    each one starts from the latest committed balance (no lost updates). On
-    SQLite, which has no row locks, writes are serialised by the database lock.
+    transaction, so on databases with row locks (PostgreSQL, MySQL) concurrent
+    movements on the same product are serialised and each one starts from the
+    latest committed balance (no lost updates). SQLite ignores FOR UPDATE; there
+    the IMMEDIATE transaction mode (config/settings.py) takes the database write
+    lock at the start of the transaction, so movements run one at a time.
     """
     if isinstance(quantity, bool) or not isinstance(quantity, int):
         raise StockError({"quantity": "Quantity must be a whole number."})
+    if quantity > MAX_MOVEMENT_QUANTITY:
+        raise StockError({"quantity": f"Quantity cannot be more than {MAX_MOVEMENT_QUANTITY:,}."})
 
     locked = Product.objects.select_for_update().get(pk=product.pk)
     if not locked.is_active:

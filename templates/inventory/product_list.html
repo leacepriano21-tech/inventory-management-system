@@ -36,7 +36,7 @@
         <tr>
           <th>SKU</th><th>Product</th><th>Category</th>
           <th class="text-end">On hand</th><th class="text-end">Reorder at</th><th>Status</th>
-          <th class="text-end">Unit cost</th><th class="text-end">Price</th><th class="text-end">Actions</th>
+          {% if can_view_reports %}<th class="text-end">Unit cost</th>{% endif %}<th class="text-end">Price</th><th class="text-end">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -51,7 +51,7 @@
             <td class="text-end">{{ product.quantity_on_hand }} <span class="small text-body-secondary">{{ product.unit }}</span></td>
             <td class="text-end">{{ product.reorder_level }}</td>
             <td>{% include "inventory/_stock_badge.html" %}</td>
-            <td class="text-end">{{ product.unit_cost|peso }}</td>
+            {% if can_view_reports %}<td class="text-end">{{ product.unit_cost|peso }}</td>{% endif %}
             <td class="text-end">{{ product.selling_price|peso }}</td>
             <td class="text-end text-nowrap">
               <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}" class="btn btn-sm btn-outline-primary" title="Record movement"><i class="bi bi-arrow-left-right"></i></a>
@@ -62,7 +62,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="9" class="text-center text-body-secondary py-5">No products match your filters.</td></tr>
+          <tr><td colspan="{% if can_view_reports %}9{% else %}8{% endif %}" class="text-center text-body-secondary py-5">No products match your filters.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -11,6 +11,6 @@
       <a class="nav-link {% if url_name == 'report_movements' %}active{% endif %}" href="{% url 'inventory:report_movements' %}">Movements</a>
     </li>
   </ul>
-  <a href="{% querystring export='csv' %}" class="btn btn-outline-success"><i class="bi bi-filetype-csv me-1"></i>Export CSV</a>
+  <a href="{% querystring export='csv' page=None %}" class="btn btn-outline-success"><i class="bi bi-filetype-csv me-1"></i>Export CSV</a>
 </div>
 {% endwith %}

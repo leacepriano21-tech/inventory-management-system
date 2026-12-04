@@ -42,7 +42,7 @@ def low_stock_products():
         Product.objects.active()
         .needs_reorder()
         .select_related("category", "supplier")
-        .order_by("quantity_on_hand", "name")
+        .order_by("quantity_on_hand", "name", "pk")
     )
 
 

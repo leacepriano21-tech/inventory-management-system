@@ -12,6 +12,8 @@ jobs:
   test:
     name: Checks and tests (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "True"  # development settings: no secret key needed
     strategy:
       fail-fast: false
       matrix:

@@ -17,17 +17,17 @@ This repository is a clean 2026 rebuild of an earlier project of mine.
 - **Dashboard** (role-aware): active products, units in stock, stock value at cost, low-stock count, a low-stock table, recent movements and a Chart.js bar chart of units in and out over the last 7 days.
 - **Products**: search by name or SKU, filter by category and stock status (in stock, low, out), pagination, create, edit and delete. Quantity on hand is read-only in the form; it changes only through stock movements.
 - **Categories and suppliers**: full CRUD. Records still in use are protected from deletion with a clear message.
-- **Stock movements**: Stock In, Stock Out and Adjustment (enter the counted quantity; the difference is recorded). The user and time are captured automatically. Overselling is rejected with a form error. History page with filters for product, type and date range.
-- **Reports** (Admin and Manager): inventory valuation by category, low-stock report and movements for a date range, each exportable to CSV.
-- **User management** (Admin): list users with role and status, create users with a role, change roles, activate or deactivate accounts and set new passwords. Admins cannot deactivate themselves or change their own role.
-- **Demo data**: `python manage.py seed_demo` creates the demo users, 6 categories, 5 suppliers, 30 products and about two weeks of stock history. It is safe to run more than once.
+- **Stock movements**: Stock In, Stock Out and Adjustment (enter the counted quantity; the difference is recorded). The user and time are captured automatically. Overselling and quantities above 1,000,000 units per movement are rejected with a form error. History page with filters for product, type and date range.
+- **Reports** (Admin and Manager): inventory valuation by category, low-stock report and movements for a date range (paginated on screen), each exportable to CSV. The CSV files are UTF-8 with a byte order mark, so Excel shows names such as "Piña" correctly, and text that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) is prefixed with an apostrophe. An invalid date range shows an error instead of another range.
+- **User management** (Admin): list users with role and status, create users with a role, change roles, activate or deactivate accounts and set new passwords. Admins cannot deactivate themselves or change their own role, only superusers can edit, reset or deactivate a superuser account, and the last active Admin cannot be demoted or deactivated (even by two Admins acting at the same moment).
+- **Demo data**: `python manage.py seed_demo` creates the demo users, 6 categories, 5 suppliers, 30 products and about two weeks of stock history. It is safe to run more than once, and it never changes an existing superuser that uses a demo username.
 
 ## Roles and permissions
 
 | Capability | Admin | Manager | Staff |
 |---|:---:|:---:|:---:|
 | Dashboard | Yes | Yes | Yes (without stock value) |
-| View products and stock levels | Yes | Yes | Yes |
+| View products and stock levels | Yes | Yes | Yes (without unit cost) |
 | Record stock in, stock out and adjustments | Yes | Yes | Yes |
 | View stock movement history | Yes | Yes | Yes |
 | Create, edit and delete products | Yes | Yes | No |
@@ -36,17 +36,18 @@ This repository is a clean 2026 rebuild of an earlier project of mine.
 | User management | Yes | No | No |
 | Change own password | Yes | Yes | Yes |
 
-Superusers are treated as Admins. The Django admin site at `/admin/` is kept for superuser maintenance only; the application itself does not depend on it.
+Superusers are treated as Admins, and only another superuser can change their account in the app. The Django admin site at `/admin/` is kept for superuser maintenance only; the application itself does not depend on it.
 
 ## Tech stack
 
 - **Python** 3.10 or newer (developed and tested with Python 3.13)
 - **Django** 5.2 (LTS): class-based views, forms, ORM, auth and groups, messages, the built-in test runner
 - **SQLite**, Django's default database
+- **WhiteNoise** 6 to serve static files in production
 - **Bootstrap** 5.3 and Bootstrap Icons, plus a small custom stylesheet
 - **Chart.js** 4 for the dashboard chart, fed through Django's `json_script` filter
 
-Front-end libraries load from the jsDelivr CDN at pinned versions, so there is no Node.js build step. The only Python dependency is Django.
+Front-end libraries load from the jsDelivr CDN at pinned versions, so there is no Node.js build step. The only Python dependencies are Django and WhiteNoise, pinned in `requirements.txt`.
 
 ## Getting started
 
@@ -63,6 +64,7 @@ cd inventory-management-system
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+$env:DJANGO_DEBUG = "True"
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver
@@ -76,6 +78,7 @@ If PowerShell refuses to run `Activate.ps1`, skip activation and call the virtua
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+export DJANGO_DEBUG=True
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver
@@ -83,19 +86,38 @@ python manage.py runserver
 
 Then open **http://127.0.0.1:8000** and sign in with one of the demo accounts below.
 
+`DJANGO_DEBUG=True` switches on development mode for the current terminal only; set it again when you open a new one. Without it the project runs in production mode and stops with "Set DJANGO_SECRET_KEY, or set DJANGO_DEBUG=True for local development."
+
 ### Configuration
 
-Settings are read from environment variables. The defaults are meant for local development only, and [`.env.example`](.env.example) documents each one.
+Settings are read from environment variables, and [`.env.example`](.env.example) documents each one. The defaults are safe for production; only `DJANGO_DEBUG=True` relaxes them for local development.
 
-| Variable | Purpose | Development default |
+| Variable | Purpose | Default |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | Cryptographic signing key | An insecure placeholder; required when `DJANGO_DEBUG` is off |
-| `DJANGO_DEBUG` | Debug mode | `True` |
+| `DJANGO_DEBUG` | Debug mode, for local development only | `False` |
+| `DJANGO_SECRET_KEY` | Cryptographic signing key | Required unless `DJANGO_DEBUG` is `True` (then an insecure placeholder) |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated host names | `127.0.0.1,localhost` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated origins allowed to submit forms, e.g. `https://inventory.example.com` | None |
+| `DJANGO_SECURE_PROXY_SSL_HEADER` | `True` behind a proxy that terminates TLS and sets `X-Forwarded-Proto` | `False` |
+| `DJANGO_SECURE_SSL_REDIRECT` | Redirect HTTP to HTTPS | `True` unless debugging |
+| `DJANGO_SECURE_COOKIES` | Send session and CSRF cookies over HTTPS only | `True` unless debugging |
+| `DJANGO_SECURE_HSTS_SECONDS` | HSTS max-age | `31536000` (one year) unless debugging |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | Apply HSTS to subdomains | `True` |
+| `DJANGO_SECURE_HSTS_PRELOAD` | Ask to join the browsers' HSTS preload list | `False` |
+| `DJANGO_LOG_LEVEL` | Console log level | `INFO` |
+
+### Running in production
+
+1. Set `DJANGO_SECRET_KEY` (at least 50 random characters) and `DJANGO_ALLOWED_HOSTS`. Behind a reverse proxy or platform load balancer that terminates TLS, also set `DJANGO_SECURE_PROXY_SSL_HEADER=True`, and add `DJANGO_CSRF_TRUSTED_ORIGINS` if the public address differs from the host Django sees.
+2. Run `python manage.py migrate` and `python manage.py collectstatic --noinput`. WhiteNoise then serves the static files with compression and long cache lifetimes.
+3. Run `python manage.py check --deploy`. With the defaults it reports a single warning, `security.W021`, because HSTS preloading is opt-in: it is hard to undo, so set `DJANGO_SECURE_HSTS_PRELOAD=True` only when the domain should be on the preload list.
+4. Serve `config.wsgi:application` with a WSGI server such as Gunicorn or Waitress. Logs, including the traceback of every server error, go to the console.
+
+SQLite suits a single server with a handful of simultaneous users; for more, point `DATABASES` at PostgreSQL.
 
 ## Demo accounts
 
-Created by `python manage.py seed_demo`. **These credentials are for local demos only. Change or remove them before any real use.** Running the command again resets them to these values.
+Created by `python manage.py seed_demo`. **These credentials are for local demos only. Change or remove them before any real use.** Running the command again resets them to these values, except that an existing superuser with one of these usernames (for example an `admin` made with `createsuperuser`) is left unchanged.
 
 | Role | Username | Password |
 |---|---|---|
@@ -107,20 +129,23 @@ To use the Django admin site, create a superuser with `python manage.py createsu
 
 ## Running the tests
 
+With `DJANGO_DEBUG=True` set as in [Getting started](#getting-started):
+
 ```bash
 python manage.py test
 ```
 
-GitHub Actions runs `manage.py check`, a missing-migrations check and the full test suite on Python 3.10, 3.12, 3.13 and 3.14 for every push to `main` and every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+GitHub Actions runs `manage.py check`, a missing-migrations check and the full test suite with `DJANGO_DEBUG=True` on Python 3.10, 3.12, 3.13 and 3.14 for every push to `main` and every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 The suite uses Django's test runner and an in-memory test database. It covers:
 
-- **Stock rules**: stock in, stock out and adjustments; negative stock and zero or negative quantities are rejected; the product row is locked with `select_for_update()`; a stale product object cannot oversell; a failure rolls the whole movement back; the database constraint rejects a negative balance.
+- **Stock rules**: stock in, stock out and adjustments; negative stock, zero or negative quantities and quantities above 1,000,000 are rejected; the product is re-read with `select_for_update()`, and on SQLite every movement starts with `BEGIN IMMEDIATE`; a stale product object cannot oversell; a failure rolls the whole movement back; the database constraint rejects a negative balance.
+- **Authentication**: sign-in, safe `?next=` redirects, inactive accounts, sign-out only by POST (a GET is refused), password change.
 - **Role access matrix**: Admin, Manager and Staff against every key URL (200 or 403), anonymous users redirected to login, direct POSTs from Staff refused.
-- **User management**: creating users with a role, changing roles, an Admin cannot deactivate themselves or change their own role, deactivated users are signed out, Managers and Staff are refused.
-- **Reports**: CSV content type, header rows and values, date-range filtering.
-- **Forms and views**: product validation (unique SKU, prices, read-only quantity), search, filters, pagination, form errors on overselling, dashboard figures.
-- **Demo data**: `seed_demo` is idempotent and every seeded balance matches its movement ledger.
+- **User management**: creating users with a role, changing roles, an Admin cannot deactivate themselves or change their own role, only superusers can change superusers (including their role), two Admins demoting or deactivating each other keep one active Admin, deactivated users are signed out, Managers and Staff are refused.
+- **Reports**: CSV content type, byte order mark, formula escaping, header rows and values, date-range filtering and defaults, invalid ranges, pagination.
+- **Forms and views**: product validation (unique SKU, prices, read-only quantity), search, filters, pagination with a stable order, form errors on overselling and oversized quantities, dashboard figures, unit cost and stock value hidden from Staff.
+- **Demo data**: `seed_demo` is idempotent, every seeded balance matches its movement ledger, and an existing superuser is never changed.
 
 ## Project structure
 
@@ -132,7 +157,7 @@ inventory-management-system/
 │   ├── migrations/          # 0001 creates the Admin, Manager and Staff groups
 │   ├── roles.py             # Role names, who-can-do-what, role lookup
 │   ├── permissions.py       # RoleRequiredMixin (server-side access control)
-│   ├── services.py          # Account rules (no self-deactivation)
+│   ├── services.py          # Account rules (no self-deactivation, superuser protection, one active Admin)
 │   ├── forms.py, views.py, urls.py
 │   └── tests/
 ├── inventory/               # Catalogue, stock, dashboard and reports
@@ -171,7 +196,9 @@ Roles are standard Django `auth.Group` records; each user belongs to exactly one
 
 ## How stock integrity is enforced
 
-Quantity on hand changes in exactly one place, `inventory.services.record_movement()`, which runs inside `transaction.atomic()` and re-reads the product with `select_for_update()`, so concurrent movements are serialised and always start from the latest balance. It validates the business rules (positive quantities, no overselling, adjustments that actually change something) and writes the new balance together with a ledger entry, so a product's movement history always adds up to its current stock. Database `CHECK` constraints back this up, and the product form and Django admin treat the quantity as read-only.
+Quantity on hand changes in exactly one place, `inventory.services.record_movement()`, which runs inside `transaction.atomic()` and re-reads the product with `select_for_update()`. It validates the business rules (positive quantities of at most 1,000,000 units, no overselling, adjustments that actually change something) and writes the new balance together with a ledger entry, so a product's movement history always adds up to its current stock. Database `CHECK` constraints back this up, and the product form and Django admin treat the quantity as read-only.
+
+Concurrent movements always start from the latest balance. On PostgreSQL or MySQL, `select_for_update()` locks the product row. SQLite has no row locks and ignores it, so the SQLite connection uses `"transaction_mode": "IMMEDIATE"`: each movement takes the database write lock as its transaction begins, and a concurrent movement waits for it (up to SQLite's 5-second busy timeout) instead of failing with "database is locked" partway through.
 
 ## License
 

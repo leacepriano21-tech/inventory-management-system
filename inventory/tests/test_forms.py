@@ -3,8 +3,8 @@ from datetime import date
 from django.test import TestCase
 
 from core.testing import make_product
-from inventory.forms import MovementFilterForm, ProductForm
-from inventory.models import Category, Product
+from inventory.forms import MovementFilterForm, ProductForm, StockMovementForm
+from inventory.models import MAX_MOVEMENT_QUANTITY, Category, MovementType, Product
 
 
 class ProductFormTests(TestCase):
@@ -86,6 +86,19 @@ class ProductFormTests(TestCase):
         form.is_valid()
         self.assertIn("is-invalid", form.fields["sku"].widget.attrs["class"])
         self.assertNotIn("is-invalid", form.fields["name"].widget.attrs["class"])
+
+
+class StockMovementFormTests(TestCase):
+    def test_quantity_above_the_cap_is_rejected(self):
+        product = make_product(quantity=5)
+        data = {"product": product.pk, "movement_type": MovementType.STOCK_IN}
+
+        self.assertTrue(StockMovementForm(data={**data, "quantity": MAX_MOVEMENT_QUANTITY}).is_valid())
+        for quantity in (MAX_MOVEMENT_QUANTITY + 1, 10**20):
+            with self.subTest(quantity=quantity):
+                form = StockMovementForm(data={**data, "quantity": quantity})
+                self.assertFalse(form.is_valid())
+                self.assertIn("quantity", form.errors)
 
 
 class MovementFilterFormTests(TestCase):

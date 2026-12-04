@@ -2,7 +2,7 @@ from django import forms
 
 from core.forms import BootstrapFormMixin
 
-from .models import Category, MovementType, Product, StockStatus, Supplier
+from .models import MAX_MOVEMENT_QUANTITY, Category, MovementType, Product, StockStatus, Supplier
 
 
 def date_input():
@@ -86,6 +86,7 @@ class StockMovementForm(BootstrapFormMixin, forms.Form):
     movement_type = forms.ChoiceField(label="Type", choices=MovementType.choices)
     quantity = forms.IntegerField(
         min_value=0,
+        max_value=MAX_MOVEMENT_QUANTITY,
         help_text="Units received or issued. For an adjustment, enter the physically counted quantity.",
     )
     reference = forms.CharField(

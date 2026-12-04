@@ -118,7 +118,7 @@ class Product(TimeStampedModel):
     objects = ProductQuerySet.as_manager()
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["name", "pk"]  # names are not unique; the pk keeps pagination stable
         indexes = [
             models.Index(fields=["name"]),
             models.Index(fields=["category", "is_active"]),
@@ -156,6 +156,11 @@ class MovementType(models.TextChoices):
     STOCK_IN = "IN", "Stock in"
     STOCK_OUT = "OUT", "Stock out"
     ADJUSTMENT = "ADJ", "Adjustment"
+
+
+# The largest quantity one movement may record (units received, issued or counted).
+# Keeps totals far from the database's 64-bit integer limit.
+MAX_MOVEMENT_QUANTITY = 1_000_000
 
 
 class StockMovement(models.Model):

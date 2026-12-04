@@ -4,6 +4,7 @@ Load demo users and sample data for a small hardware and school-supply store.
 All companies, people and numbers are fictional. Safe to run more than once:
 users, categories, suppliers and products are matched by their natural keys,
 and stock history is generated only when the demo products have none yet.
+An existing superuser with a demo username is never modified.
 """
 import random
 from dataclasses import dataclass
@@ -129,6 +130,14 @@ class Command(BaseCommand):
         users = {}
         for username, password, first_name, last_name, role in DEMO_USERS:
             user, created = User.objects.get_or_create(username=username)
+            if user.is_superuser:
+                # A real account (e.g. from createsuperuser) that happens to use a demo
+                # name: never reset it to the published password. It only records history.
+                users[role] = user
+                self.stdout.write(self.style.WARNING(
+                    f"User {username!r} is an existing superuser; left unchanged (no demo password set)."
+                ))
+                continue
             user.first_name, user.last_name = first_name, last_name
             user.email = f"{username}@example.com"
             user.is_active = True

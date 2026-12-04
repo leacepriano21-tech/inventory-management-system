@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.messages.views import SuccessMessageMixin
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils.functional import cached_property
@@ -14,9 +14,17 @@ from core.views import FormPageMixin
 from .forms import PasswordChangeForm, SetPasswordForm, UserCreateForm, UserUpdateForm
 from .permissions import RoleRequiredMixin
 from .roles import USER_MANAGERS
-from .services import set_user_active
+from .services import can_manage_account, set_user_active
 
 User = get_user_model()
+
+
+def get_managed_account(request, pk):
+    """The account to edit, reset or (de)activate; 403 if it is a superuser and the requester is not."""
+    account = get_object_or_404(User, pk=pk)
+    if not can_manage_account(request.user, account):
+        raise PermissionDenied("Only a superuser can change a superuser account.")
+    return account
 
 
 class PasswordChangeView(SuccessMessageMixin, FormPageMixin, auth_views.PasswordChangeView):
@@ -58,8 +66,18 @@ class UserUpdateView(RoleRequiredMixin, SuccessMessageMixin, FormPageMixin, Upda
     page_title = "Edit user"
     cancel_url_name = "accounts:user_list"
 
+    def get_object(self, queryset=None):
+        return get_managed_account(self.request, self.kwargs["pk"])
+
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "acting_user": self.request.user}
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except ValidationError as exc:  # the role change would leave no active Admin
+            form.add_error("role", exc)
+            return self.form_invalid(form)
 
     def get_success_message(self, cleaned_data):
         return f"User {self.object.username} was updated."
@@ -74,7 +92,7 @@ class UserSetPasswordView(RoleRequiredMixin, FormPageMixin, FormView):
 
     @cached_property
     def account(self):
-        return get_object_or_404(User, pk=self.kwargs["pk"])
+        return get_managed_account(self.request, self.kwargs["pk"])
 
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "user": self.account}
@@ -97,7 +115,7 @@ class UserToggleActiveView(RoleRequiredMixin, View):
     http_method_names = ["post"]
 
     def post(self, request, pk):
-        account = get_object_or_404(User, pk=pk)
+        account = get_managed_account(request, pk)
         activate = request.POST.get("active") == "true"
         try:
             set_user_active(account, active=activate, acting_user=request.user)

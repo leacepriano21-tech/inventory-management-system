@@ -11,7 +11,9 @@
     <form method="get" class="row g-2 align-items-end">
       <div class="col-12 col-md-4">
         <h2 class="h6 mb-0">Stock movements</h2>
-        <div class="small text-body-secondary">{{ start|date:"M d, Y" }} to {{ end|date:"M d, Y" }}</div>
+        <div class="small text-body-secondary">
+          {% if start %}{{ start|date:"M d, Y" }} to {{ end|date:"M d, Y" }}{% else %}Invalid date range{% endif %}
+        </div>
       </div>
       {% for field in form %}
         <div class="col-sm-5 col-md-3">
@@ -24,7 +26,7 @@
     </form>
   </div>
   <div class="card-body border-bottom d-flex flex-wrap gap-4 small">
-    <span><span class="text-body-secondary">Movements:</span> <strong>{{ movements|length|intcomma }}</strong></span>
+    <span><span class="text-body-secondary">Movements:</span> <strong>{{ page_obj.paginator.count|intcomma }}</strong></span>
     <span><span class="text-body-secondary">Units in:</span> <strong class="text-success">{{ totals.units_in|intcomma }}</strong></span>
     <span><span class="text-body-secondary">Units out:</span> <strong class="text-danger">{{ totals.units_out|intcomma }}</strong></span>
   </div>
@@ -44,10 +46,13 @@
             <td>{{ movement.recorded_by.username }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="8" class="text-center text-body-secondary py-5">No movements in this date range.</td></tr>
+          <tr><td colspan="8" class="text-center text-body-secondary py-5">
+            {% if start %}No movements in this date range.{% else %}Correct the dates above to see movements.{% endif %}
+          </td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+{% include "partials/_pagination.html" %}
 {% endblock %}

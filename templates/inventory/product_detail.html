@@ -26,7 +26,9 @@
           <dt class="col-sm-4">Category</dt><dd class="col-sm-8">{{ product.category.name }}</dd>
           <dt class="col-sm-4">Supplier</dt><dd class="col-sm-8">{{ product.supplier.name|default:"—" }}</dd>
           <dt class="col-sm-4">Unit</dt><dd class="col-sm-8">{{ product.get_unit_display }} ({{ product.unit }})</dd>
-          <dt class="col-sm-4">Unit cost</dt><dd class="col-sm-8">{{ product.unit_cost|peso }}</dd>
+          {% if can_view_reports %}
+            <dt class="col-sm-4">Unit cost</dt><dd class="col-sm-8">{{ product.unit_cost|peso }}</dd>
+          {% endif %}
           <dt class="col-sm-4">Selling price</dt><dd class="col-sm-8">{{ product.selling_price|peso }}</dd>
           <dt class="col-sm-4">Status</dt>
           <dd class="col-sm-8">{% if product.is_active %}Active{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</dd>

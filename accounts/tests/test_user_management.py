@@ -1,8 +1,12 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
-from accounts.roles import ADMIN, MANAGER, STAFF, get_role
+from accounts.roles import ADMIN, MANAGER, STAFF, assigned_role, get_role
+from accounts.services import set_user_active, set_user_role
 from core.testing import make_user
 
 User = get_user_model()
@@ -107,6 +111,110 @@ class UserManagementTests(TestCase):
         response = self.client.get(reverse("accounts:user_list"))
         self.assertContains(response, "clerk")
         self.assertContains(response, ">Staff<")
+
+
+class SuperuserProtectionTests(TestCase):
+    """Only superusers may edit, reset or deactivate a superuser account."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = make_user("boss", role=ADMIN)
+        cls.root = make_user("root", password="Root-Pass-2026", is_superuser=True, is_staff=True)
+
+    def test_app_admin_cannot_change_a_superuser(self):
+        self.client.force_login(self.admin)
+        update_url = reverse("accounts:user_update", args=[self.root.pk])
+        password_url = reverse("accounts:user_set_password", args=[self.root.pk])
+        responses = [
+            self.client.get(update_url),
+            self.client.post(update_url, {"first_name": "Hacked", "last_name": "", "email": "", "role": STAFF}),
+            self.client.get(password_url),
+            self.client.post(password_url, {"new_password1": "Hijack-Pass-123", "new_password2": "Hijack-Pass-123"}),
+            self.client.post(reverse("accounts:user_set_active", args=[self.root.pk]), {"active": "false"}),
+        ]
+
+        self.assertEqual([r.status_code for r in responses], [403] * len(responses))
+        self.root.refresh_from_db()
+        self.assertTrue(self.root.check_password("Root-Pass-2026"))
+        self.assertTrue(self.root.is_active)
+        self.assertEqual(self.root.first_name, "")
+        self.assertFalse(self.root.groups.exists())
+
+    def test_user_list_offers_an_app_admin_no_actions_on_a_superuser(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("accounts:user_list"))
+        self.assertContains(response, "root")
+        self.assertNotContains(response, reverse("accounts:user_set_password", args=[self.root.pk]))
+        self.assertNotContains(response, reverse("accounts:user_set_active", args=[self.root.pk]))
+
+    def test_superuser_can_manage_another_superuser(self):
+        self.client.force_login(make_user("root2", is_superuser=True, is_staff=True))
+        response = self.client.post(
+            reverse("accounts:user_set_password", args=[self.root.pk]),
+            {"new_password1": "Rotated-Pass-2026", "new_password2": "Rotated-Pass-2026"},
+        )
+        self.assertRedirects(response, reverse("accounts:user_list"))
+        self.root.refresh_from_db()
+        self.assertTrue(self.root.check_password("Rotated-Pass-2026"))
+
+    def test_superuser_role_cannot_be_changed_in_the_app(self):
+        self.client.force_login(make_user("root2", is_superuser=True, is_staff=True))
+        url = reverse("accounts:user_update", args=[self.root.pk])
+        self.assertTrue(self.client.get(url).context["form"].fields["role"].disabled)
+
+        response = self.client.post(url, {"first_name": "Rita", "last_name": "", "email": "", "role": STAFF})
+
+        self.assertRedirects(response, reverse("accounts:user_list"))
+        self.root.refresh_from_db()
+        self.assertEqual(self.root.first_name, "Rita")
+        self.assertFalse(self.root.groups.exists())  # not silently moved to the Staff group
+        self.assertEqual(assigned_role(self.root), ADMIN)
+
+
+class LastActiveAdminTests(TestCase):
+    """Two Admins acting at the same moment cannot leave the app without an active Admin.
+
+    Each request passes its role check before the other one's change is saved, so the
+    services are called here in the order such a race would run them.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ana = make_user("ana", role=ADMIN)
+        cls.ben = make_user("ben", role=ADMIN)
+
+    def test_admins_demoting_each_other_keep_one_admin(self):
+        set_user_role(self.ben, MANAGER)  # Ana demotes Ben...
+        with self.assertRaises(ValidationError):  # ...while Ben's request demotes Ana.
+            set_user_role(User.objects.get(pk=self.ana.pk), MANAGER)
+        self.assertEqual(get_role(User.objects.get(pk=self.ana.pk)), ADMIN)
+
+    def test_admins_deactivating_each_other_keep_one_admin(self):
+        set_user_active(self.ben, active=False, acting_user=self.ana)
+        with self.assertRaises(ValidationError):
+            set_user_active(self.ana, active=False, acting_user=self.ben)
+        self.ana.refresh_from_db()
+        self.assertTrue(self.ana.is_active)
+
+    def test_an_active_superuser_counts_as_an_admin(self):
+        make_user("root", is_superuser=True)
+        set_user_role(self.ben, MANAGER)
+        set_user_role(self.ana, MANAGER)
+        self.assertEqual(get_role(User.objects.get(pk=self.ana.pk)), MANAGER)
+
+    def test_update_view_reports_the_refusal_on_the_role_field(self):
+        self.client.force_login(self.ana)
+        refusal = ValidationError("At least one active Admin is required.")
+        with mock.patch("accounts.forms.set_user_role", side_effect=refusal):
+            response = self.client.post(
+                reverse("accounts:user_update", args=[self.ben.pk]),
+                {"first_name": "Benito", "last_name": "", "email": "", "role": MANAGER},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("At least one active Admin is required.", response.context["form"].errors["role"])
+        self.ben.refresh_from_db()
+        self.assertEqual(self.ben.first_name, "")  # the whole edit is rolled back
 
 
 class UserManagementForbiddenTests(TestCase):

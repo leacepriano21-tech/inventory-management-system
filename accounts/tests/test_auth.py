@@ -50,6 +50,9 @@ class LoginTests(TestCase):
 
     def test_logout_requires_post_and_ends_session(self):
         self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("accounts:logout")).status_code, 405)
+        self.assertEqual(self.client.get(reverse("inventory:dashboard")).status_code, 200)  # still signed in
+
         response = self.client.post(reverse("accounts:logout"))
         self.assertRedirects(response, reverse("accounts:login"))
         dashboard = self.client.get(reverse("inventory:dashboard"))

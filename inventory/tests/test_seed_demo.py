@@ -43,6 +43,20 @@ class SeedDemoCommandTests(TestCase):
             with self.subTest(sku=product.sku):
                 self.assertEqual(product.quantity_on_hand, product.ledger)
 
+    def test_existing_superuser_with_a_demo_username_is_left_alone(self):
+        User = get_user_model()
+        root = User.objects.create_superuser("admin", "root@company.example", "Real-Root-Pass-2026")
+
+        self.seed()
+
+        root.refresh_from_db()
+        self.assertTrue(root.check_password("Real-Root-Pass-2026"))
+        self.assertEqual((root.email, root.first_name), ("root@company.example", ""))
+        self.assertTrue(root.is_superuser)
+        self.assertFalse(root.groups.exists())
+        self.assertTrue(User.objects.get(username="manager").check_password("Manager@12345"))
+        self.assertTrue(StockMovement.objects.exists())
+
     def test_running_twice_is_safe(self):
         self.seed()
         first = self.counts()

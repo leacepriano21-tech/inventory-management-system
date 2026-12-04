@@ -6,6 +6,7 @@ from django.db import transaction
 from core.forms import BootstrapFormMixin
 
 from .roles import ROLE_CHOICES, assign_role, assigned_role
+from .services import set_user_role
 
 User = get_user_model()
 
@@ -49,7 +50,11 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, acting_user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.acting_user = acting_user
-        self.fields["role"].initial = assigned_role(self.instance)
+        role = self.fields["role"]
+        role.initial = assigned_role(self.instance)
+        if self.instance.is_superuser:
+            role.disabled = True  # submitted values are ignored
+            role.help_text = "Superusers always have the Admin role."
 
     def clean_role(self):
         role = self.cleaned_data["role"]
@@ -60,7 +65,8 @@ class UserUpdateForm(BootstrapFormMixin, forms.ModelForm):
 
     @transaction.atomic
     def save(self, commit=True):
+        """Save the account and its role. Raises ValidationError if that would leave no active Admin."""
         user = super().save(commit=commit)
-        if commit:
-            assign_role(user, self.cleaned_data["role"])
+        if commit and not self.fields["role"].disabled:
+            set_user_role(user, self.cleaned_data["role"])
         return user

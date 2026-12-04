@@ -28,19 +28,23 @@
             </td>
             <td class="text-nowrap small">{{ account.last_login|date:"M d, Y H:i"|default:"Never" }}</td>
             <td class="text-end text-nowrap">
-              <a href="{% url 'accounts:user_update' account.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
-              <a href="{% url 'accounts:user_set_password' account.pk %}" class="btn btn-sm btn-outline-secondary" title="Set password"><i class="bi bi-key"></i></a>
-              {% if account.pk != user.pk %}
-                <form method="post" action="{% url 'accounts:user_set_active' account.pk %}" class="d-inline">
-                  {% csrf_token %}
-                  {% if account.is_active %}
-                    <input type="hidden" name="active" value="false">
-                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate"><i class="bi bi-person-x"></i></button>
-                  {% else %}
-                    <input type="hidden" name="active" value="true">
-                    <button type="submit" class="btn btn-sm btn-outline-success" title="Activate"><i class="bi bi-person-check"></i></button>
-                  {% endif %}
-                </form>
+              {% if account.is_superuser and not user.is_superuser %}
+                <span class="small text-body-secondary" title="Only a superuser can change a superuser account">Superuser</span>
+              {% else %}
+                <a href="{% url 'accounts:user_update' account.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+                <a href="{% url 'accounts:user_set_password' account.pk %}" class="btn btn-sm btn-outline-secondary" title="Set password"><i class="bi bi-key"></i></a>
+                {% if account.pk != user.pk %}
+                  <form method="post" action="{% url 'accounts:user_set_active' account.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    {% if account.is_active %}
+                      <input type="hidden" name="active" value="false">
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate"><i class="bi bi-person-x"></i></button>
+                    {% else %}
+                      <input type="hidden" name="active" value="true">
+                      <button type="submit" class="btn btn-sm btn-outline-success" title="Activate"><i class="bi bi-person-check"></i></button>
+                    {% endif %}
+                  </form>
+                {% endif %}
               {% endif %}
             </td>
           </tr>

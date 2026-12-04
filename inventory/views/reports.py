@@ -2,6 +2,7 @@
 import csv
 from datetime import timedelta
 
+from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -12,6 +13,16 @@ from accounts.roles import REPORT_VIEWERS
 
 from ..forms import DateRangeForm
 from ..selectors import low_stock_products, movement_totals, search_movements, valuation_by_category
+
+# Spreadsheet apps run a cell that starts with one of these as a formula ("CSV injection").
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value):
+    """Prefix text that a spreadsheet would read as a formula with an apostrophe, so it stays text."""
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
 
 
 class ReportView(RoleRequiredMixin, TemplateView):
@@ -35,9 +46,10 @@ class ReportView(RoleRequiredMixin, TemplateView):
     def render_csv(self):
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="{self.get_csv_filename()}"'
+        response.write("\ufeff")  # byte order mark, so Excel reads the file as UTF-8 (ñ, ₱)
         writer = csv.writer(response)
         writer.writerow(self.csv_header)
-        writer.writerows(self.get_csv_rows())
+        writer.writerows([csv_safe(value) for value in row] for row in self.get_csv_rows())
         return response
 
 
@@ -87,6 +99,7 @@ class MovementReportView(ReportView):
 
     template_name = "inventory/reports/movements.html"
     csv_header = ["Date", "SKU", "Product", "Type", "Quantity", "Balance after", "Reference", "Recorded by", "Remarks"]
+    paginate_by = 50  # the page only; the CSV export has every row
 
     @cached_property
     def form(self):
@@ -94,22 +107,39 @@ class MovementReportView(ReportView):
 
     @cached_property
     def date_range(self):
-        today = timezone.localdate()
-        cleaned = self.form.cleaned_data if self.form.is_valid() else {}
-        return cleaned.get("start") or today - timedelta(days=29), cleaned.get("end") or today
+        """(start, end), or None when the dates entered are invalid.
+
+        A missing end defaults to today and a missing start to 29 days before the end.
+        """
+        if self.form.is_bound and not self.form.is_valid():
+            return None
+        cleaned = self.form.cleaned_data if self.form.is_bound else {}
+        end = cleaned.get("end") or timezone.localdate()
+        start = cleaned.get("start") or end - timedelta(days=29)
+        return start, end
 
     def get_movements(self):
+        if self.date_range is None:
+            return search_movements().none()
         start, end = self.date_range
         return search_movements(start=start, end=end)
 
+    def render_csv(self):
+        if self.date_range is None:
+            # Never export a different range from the one asked for: show the form errors instead.
+            return self.render_to_response(self.get_context_data(), status=400)
+        return super().render_csv()
+
     def get_context_data(self, **kwargs):
         movements = self.get_movements()
-        start, end = self.date_range
+        start, end = self.date_range or (None, None)
+        page_obj = Paginator(movements, self.paginate_by).get_page(self.request.GET.get("page"))
         return super().get_context_data(
             form=self.form,
             start=start,
             end=end,
-            movements=movements,
+            movements=page_obj.object_list,
+            page_obj=page_obj,
             totals=movement_totals(movements),
             **kwargs,
         )
